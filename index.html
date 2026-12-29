@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ember Vale · A return flight</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111625;color:#fff5de;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1080px,94vw);margin:3vh auto 6vh}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:normal clamp(30px,5vw,52px)/1.2 Georgia,serif;letter-spacing:-.04em;margin:0}
+header{margin:0 0 18px}small{color:#ffcb91;letter-spacing:.16em;font-size:11px;font-weight:bold}
+canvas{display:block;width:100%;height:auto;border-radius:12px}button{color:inherit;border:1px solid #4a4d60;background:#202538;border-radius:24px;padding:11px 16px;cursor:pointer;font:inherit;font-weight:550;font-size:14px}
+button:hover{border-color:#ffcb91}button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
+#play{background:#ffc486;color:#211d26;min-width:90px}button[aria-pressed=true]{border-color:#ffc486;color:#ffc486}
+input{width:100%;margin:12px 0;height:24px;accent-color:#ffc486}output{font:14px monospace;white-space:nowrap}
+p{color:#c8c8d7;max-width:74ch;font-size:15px}b{color:#ffdbad}
+@media(max-width:620px){.line{justify-content:flex-start;gap:8px}button{padding:10px 12px}header{margin-bottom:12px}}
+</style>
+<main>
+<header><h1>Ember Vale</h1><small>01 &nbsp; / &nbsp; RETURN FLIGHT</small></header>
+<canvas width="1280" height="720" aria-label="A star balloon over a valley of sandstone spires at dawn"></canvas>
+<input id="time" type="range" min="0" max="10" step=".01" value="0" aria-label="Flight time in seconds">
+<div class="line"><div class="line"><button id="play">Play</button><output>0.00 / 10 s</output></div>
+<div class="line"><button id="start">Departure</button><button id="end">Return</button><button id="compare" aria-pressed="false">Split view</button></div>
+<div class="line"><button id="save">Save PNG</button><button id="reset">Reset</button></div></div>
+<p><b>Watch the eight-point star.</b> A second balloon passes between you and the basket. On the way back, the pilot fires the burner. Check the star, the two brass stripes and the windows in the rock. In split view, drag across the picture to compare departure and return.</p>
+<p>Original Canvas study for WorldBind · Runs offline without a model. Save the current view or the split as a 1280 × 720 PNG.</p>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),screenCanvas=$('canvas'),ctx=screenCanvas.getContext('2d'),pi=Math.PI,T=pi*2,{sin,cos,pow,exp,sqrt,abs,floor,min,max}=Math;
+let seed=439;
+function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function surface(w=1280,h=720){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
+function shade(c,y,y2,...cols){let g=c.createLinearGradient(0,y,0,y2);cols.forEach((k,i)=>g.addColorStop(i/(cols.length-1),k));return g}
+function rect(c,k,x,y,w,h){c.fillStyle=k;c.fillRect(x,y,w,h)}
+function oval(c,k,x,y,a,b=a){c.fillStyle=k;c.beginPath();c.ellipse(x,y,a,b,0,0,T);c.fill()}
+function halo(c,x,y,r,k){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,k);g.addColorStop(1,k.slice(0,7)+'00');rect(c,g,x-r,y-r,2*r,2*r)}
+function path(c,k,p,l=0){c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);if(l){c.strokeStyle=k;c.lineWidth=l;c.stroke()}else{c.fillStyle=k;c.fill()}}
+const sky=surface(2650,810),sx=939,sy=315;
+rect(sky,shade(sky,0,445,'#374475','#946d99','#f79582','#ffca83','#ffeabc'),0,0,2650,810);
+halo(sky,sx,sy,423,'#ffc760ef');halo(sky,sx,sy,177,'#ffeb88ff');oval(sky,'#ffffda',sx,sy,49);
+for(let j=0;j<88;j++){
+ const x=rand()*2650,y=rand()*322,h=4+rand()*18;
+ for(let i=0;i<60;i++){
+ let u=rand()-.5,v=rand(),w=rand()*h*4;
+ oval(sky,v<.34?'#ffd09730':'#f7a6a226',x+u*h*12,y-v*h*(1-3*u*u)+u*h*.22,w,.3+rand()*2.1)}
+}
+for(let i=0;i<250;i++)oval(sky,'#fff7cd99',rand()*2630,rand()*112,rand()*.95);
+function ridge(n,y,amp,k,col){
+ const c=surface(2650,810),points=[0,810];
+ let j=0;
+ for(let x=0;x<=2650;x+=2){
+ j=j*.86+(rand()-.5)*amp*.08;
+ let h=y+j-amp*(.43*sin(x*.009+n)+.26*sin(x*.022+2*n)+.09*cos(x*.056)+.16*sin(x*.003)+.045*abs(sin(x*.17))+.07*sin(x*.084));
+ points.push(x,h)}
+ points.push(2650,810);path(c,shade(c,y-amp,740,k,col),points);
+ let old=seed;c.save();c.clip();
+ for(let i=0;i<2400;i++){
+ let x=rand()*2650,h=y-amp+rand()*amp*2.5;
+ path(c,i%2?'#ffb37619':'#57345414',[x,h,x+3,h+7,x+sin(x)*24,h+32,x+6,h+20])}
+ c.restore();seed=old;return c
+}
+const hills=[ridge(1,364,54,'#d27e79','#ffe5ad'),ridge(4,411,57,'#ae6071','#ffb67e'),ridge(6,468,78,'#77466c','#ffa57b'),ridge(3,559,91,'#4f3357','#da7963'),ridge(2,699,110,'#291e41','#965274')];
+// Carved volcanic spires. Each ledge is lit from the side facing the sun.
+function spire(c,x,y,w,h,n,house){
+ const tones=[['#bd747c','#ffcf91','#e99475'],['#875070','#ffbd76','#c57063'],['#563654','#ff9963','#a45356'],['#352844','#de7252','#773c50'],['#211d36','#a65446','#503044']][n];
+ const [dark,light,red]=tones,dir=x<1100?1:-1;
+ c.save();c.translate(x,y);c.scale(dir,1);
+ path(c,shade(c,0,h*.92,dark,dark+'00'),[-w,0,w,0,2*w,h*.92,-1.6*w,h*.92]);
+ const pts=[-w,h*.12];let r=.05;
+ for(let i=0;i<=80;i++){let t=i/80;r=.4*r+rand()*.03;let a=.09+.86*pow(1-t,1.75)+r+.045*sin(8*t+.4);pts.push(-w*a,-h*t)}
+ pts.push(.025*w,-h*1.02);
+ for(let i=80;i>=0;i--){let t=i/80;let a=.11+.92*pow(1-t,1.55)+rand()*.034+.042*cos(t*13);pts.push(w*a,-h*t)}
+ pts.push(w,h*.12);path(c,dark,pts);c.clip();
+ for(let i=0;i<19;i++){let a=rand()*.6-.19;path(c,i%4?red:light,[a*w,-h*1.05,(a+.08)*w,-h*.54,(a+.81)*w,h*.12,(a+.28)*w,h*.12]);}
+ for(let i=0;i<54;i++){
+ let v=rand(),a=rand()*2-1;
+ path(c,rand()>.5?'#ffc99d35':'#2f1a423f',[a*w,-v*h,(a+.4)*w,-v*h-3,(a+.6)*w,-v*h+rand()*h*.07]);}
+ for(let i=0;i<27;i++){let u=rand()*2-1;path(c,'#29163029',[u*w,-h,1.7*u*w,-h*.33,2.5*u*w,0],.5+rand()*w*.036)}
+ if(house)for(let j=0;j<4;j++)for(let i=-3;i<4;i++){
+ let a=i*w*.145,b=-h*(.16+j*.113)-4*rand(),e=w*.043;
+ if(rand()<.32)continue;
+ rect(c,dark,a-2,b-2,2*e+3,e*2.4+3);
+ let k=rand()<.53?'#ffdc89':'#231732';
+ oval(c,k,a+e,b,e);rect(c,k,a,b,2*e,e*2.1);
+ if(k[1]=='f')halo(c,a+e,b+e,e*5,'#ff96445f')}
+ c.restore()
+}
+hills.forEach((c,n)=>{
+ for(let i=0;i<55-n*10;i++){
+ let x=rand()*2650,w=(17+rand()*33)*(1+.33*n),y=[410,480,539,620,763][n]+rand()*38+66;
+ if(n>=2&&x>280&&x<1140)continue;
+ spire(c,x,y,w,w*(1.2+rand()*2.6),n,n>=2)}
+ if(n==3){spire(c,1154,715,112,315,3,true);spire(c,1330,810,138,463,3,true);spire(c,154,750,135,439,3,true)}
+ if(n==4){spire(c,42,792,164,425,4,true);spire(c,1265,807,125,267,4,true)}
+ for(let i=0;i<1350;i++){
+ let x=rand()*2640,y=rand()*690;
+ if(!n)continue;
+ if(i<300){let v=510+rand()*265+n*42;oval(c,'#ffd295ba',x,v,rand()*1.8,1)}
+ }
+ if(n<4)rect(c,shade(c,384+68*n,530+68*n,'#ffb57b00','#ffb07466'),0,380+68*n,2650,450)
+});
+
+// Lathed envelope. The projected surface lookup is shared by all the angles.
+const size=420,H=466,mid=size/2;
+function textile(blue){
+ let c=surface(1536,H),navy='#202044',rust=blue?'#177c89':'#c32338',gold='#ffba48',cream='#fff1b5';
+ for(let i=0;i<24;i++){
+ let x=i*64,k=[rust,blue?'#69cbbe':'#f25528',rust,blue?'#3393ad':'#a7153b'][i%4];
+ rect(c,k,x,0,64,H);
+ for(let j=0;j<12;j++){let b=j*46+13;path(c,'#5b113040',[x,b,x+64,b],1.4);path(c,'#ffe99861',[x,b+2,x+64,b+2],.8)}
+ }
+ for(let y of [80,294]){
+ let z=y==80?1:-1;
+ rect(c,navy,0,y,1536,25);
+ for(let x=0;x<1536;x+=64){
+ let b=y+(z>0?25:0);
+ for(let [h,k] of [[47,cream],[40,navy],[22,gold]])path(c,k,[x,b,x+32,b+z*h,x+64,b]);
+ path(c,gold,[x,y+13,x+12,y+5,x+24,y+13,x+12,y+21]);
+ oval(c,cream,x+42,y+12,3)
+ }
+ for(let yy of [y-5,y+26])rect(c,gold,0,yy,1536,4)
+ }
+ rect(c,navy,0,366,1536,100);
+ for(let x=0;x<1536;x+=64){
+ path(c,navy,[x,368,x+32,332,x+64,368]);path(c,gold,[x,368,x+32,332,x+64,368],3);
+ path(c,blue?gold:'#e95927',[x,386,x+32,406,x+64,386,x+32,428])
+ }
+ for(let y of [37,44,374,381,433,445])rect(c,cream,0,y,1536,4);
+ for(let x=0;x<=1536;x+=512){
+ let y=199;
+ for(let [r,k] of [[96,cream],[91,navy],[75,gold],[72,navy]])oval(c,k,x,y,r,r*.86)
+ for(let i=0;i<24;i++){let a=i*T/24;oval(c,cream,x+83*sin(a),y+71*cos(a),2.2)}
+ let pts=[];for(let i=0;i<16;i++){let a=i*pi/8,r=i%2?27:(i%4?55:70);pts.push(x+r*sin(a),y+r*.86*cos(a))}
+ path(c,gold,pts);
+ for(let i=0;i<16;i+=2)path(c,cream,[x,y,pts[i*2],pts[i*2+1],pts[i*2+2],pts[i*2+3]]);
+ oval(c,rust,x,y,13);oval(c,cream,x,y,6)
+ }
+ for(let i=0;i<17000;i++){rect(c,rand()<.5?'#500f211a':'#ffe2a825',rand()*1536,rand()*H,1+rand()*4,.9)}
+ return c.getImageData(0,0,1536,H).data
+}
+const maps=[textile(false),textile(true)],fabric=surface(size,H),im=fabric.createImageData(size,H);
+const samples=[];
+function radius(y){return y<180?198*sqrt(1-((y-180)/180)**2):198*(.58+.42*cos(pi*(y-180)/300)) - 7*exp(-((y-425)**2)/1200)}
+for(let y=1;y<H;y++){
+ let r=radius(y);
+ for(let x=0;x<size;x++){
+ let s=(x-mid)/r;
+ if(abs(s)>=1)continue;
+ let a=Math.asin(s),z=cos(a);
+ samples.push((y*size+x)*4,y*1536,1536*a/T,z,s,y/H)
+ }}
+const ribs=Array.from({length:1536},(_,i)=>{let u=(i%64)/64;return .94-.115*cos(u*T)+.064*sin(u*T)-(u<.026?.23:0)+(u>.03&&u<.055?.11:0)});
+function paintEnvelope(turn,fire,blue){
+ let data=im.data,tx=maps[+blue],shift=1536+floor(turn*1536/T);
+ for(let i=0;i<samples.length;i+=6){
+ let j=samples[i],a=(floor(samples[i+2])+shift)%1536,k=(samples[i+1]+a)*4,z=samples[i+3],s=samples[i+4],v=samples[i+5];
+ let rib=ribs[a],sun=max(0,s*cos(turn)+z*sin(turn)-.43*z);
+ let lum=(.63+.18*z+.38*sun+.13*(1-v)-.23*v)*rib;
+ let rim=(1-z)**3*(s>0?1:.23),heat=fire*max(0,1-((v-.75)*1.64)**2)*(.1+.9*z*z)*rib;
+ data[j]=tx[k]*(lum+.94*heat)+rim*120+heat*138+sun*37;
+ data[j+1]=tx[k+1]*(lum+.66*heat)+rim*88+heat*65+sun*13;
+ data[j+2]=tx[k+2]*(lum+.19*heat)+rim*40+heat*8+17;
+ data[j+3]=255
+ }
+ fabric.putImageData(im,0,0)
+}
+function balloon(c,x,y,scale,turn,fire,blue,t){
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ c.translate(0,-180);
+ paintEnvelope(turn,fire,blue);
+ c.drawImage(fabric.canvas,-mid,0);
+ oval(c,'#301e2e',0,463,33,5);oval(c,fire>.1?'#ffa736':'#0e1631',0,463,27,3.5);
+ for(let i=0;i<12;i++){
+ let a=i*T/12-turn;
+ let x=sin(a)*32,z=cos(a);
+ path(c,z>0?'#321525':'#65454a',[x,463+3*z,x*.86,522+4*z],z>0?1.65:1.2);
+ if(z>0)path(c,'#ffcd78',[x+1,463+3*z,x*.86+1,522+4*z],.66)
+ }
+ if(fire>0){
+ c.save();c.globalCompositeOperation='lighter';c.globalAlpha=fire;
+ halo(c,0,450,107,'#fa4413bb');halo(c,0,469,48,'#ffab39fd');
+ path(c,'#ffae33',[-6,497,-10,468,1+sin(t*42)*5,432,8,465,5,497]);oval(c,'#fff9b5',0,479,5,21);
+ c.restore()}
+ rect(c,'#20182c',-10,494,20,6);
+ for(let a of [-1,1]){
+ let i=a*12;oval(c,'#282035',i,506,6.8);oval(c,a>0?'#d5492a':'#ffe29a',i,503,7.5,4.6);
+ rect(c,'#211528',i-5,511,11,13);path(c,'#ed964e',[i,511,i+6,514,i+9,519],2)}
+ c.save();c.beginPath();c.moveTo(-31,520);c.lineTo(31,520);c.lineTo(26,557);c.lineTo(-26,557);c.closePath();c.clip();
+ rect(c,shade(c,520,558,'#e59136','#a94b2a','#542539'),-31,520,62,38);
+ for(let j=0;j<11;j++)for(let i=-4;i<4;i++)rect(c,'#ffda7e99',i*9+j%2*5,521+j*3,6,1);
+ for(let j=0;j<8;j++){let a=j*T/8-turn;if(cos(a)>0)rect(c,'#3a1931',29*sin(a)-2,519,4,39)}
+ c.restore();rect(c,'#301b2f',-33,519,66,5);rect(c,'#ffd478',-33,519,66,1.4);rect(c,'#281828',-27,555,54,4);
+ for(let a of [-1,1]){
+ let x=a*28;path(c,'#ffc476',[x-1,520,x,533,x+2,523],1.3);
+ oval(c,'#472139',x,540,6.8,9);oval(c,'#df8041',x+1,539,5.4,8.5);oval(c,'#ffe48b',x+3,537,1.8,4);rect(c,'#390f2b',x-4,531,8,2)
+ }
+ c.restore()
+}
+const dots=[];
+for(let i=0;i<14;i++){
+ let c=surface(180,256);balloon(c,90,82,.43,rand()*T,rand()*.6,i%2,0);
+ dots.push([c.canvas,rand()*2370,161+rand()*240,.09+rand()*.43])
+}
+for(let d of dots)if(d[1]>880&&d[1]<998){d[1]+=115;d[2]-=62}
+const grain=surface();let film=grain.createImageData(1280,720);
+for(let j=0;j<film.data.length;j+=4){let v=rand()*255;film.data.set([v,v,v,13],j)}grain.putImageData(film,0,0);
+const vignette=ctx.createRadialGradient(640,330,290,640,340,766);
+vignette.addColorStop(0,'#15133100');vignette.addColorStop(1,'#10153f66');
+const ease=x=>.5-.5*cos(pi*min(1,max(0,x)));
+function draw(t){
+ const c=ctx,u=ease(t/5)*ease((10-t)/5),pan=893*u,tilt=sin(t*pi/5)*29;
+ const hot=ease((t-7.6)/1.2)*(.94+.05*sin(t*18));
+ let X=492+262*u,Y=241+tilt,S=1+.10*sin(t*pi/5);
+ c.drawImage(sky.canvas,-pan,tilt*.4-14);
+ hills.forEach((h,i)=>c.drawImage(h.canvas,-pan*(1+.114*i),tilt*(.53+.1*i)));
+ for(let [im,x,y,s] of dots){
+ c.globalAlpha=.53+.85*s;
+ c.drawImage(im,x-pan*1.04,y+tilt*.75+8*sin(T*t/10+x),180*s,256*s)}
+ c.globalAlpha=1;
+ for(let j=0;j<7;j++){
+ let x=749+39*j-171*t-pan*.46,y=113+12*abs(j-3)+9*sin(j+t*1.7),h=7*cos(t*5+j);
+ path(c,'#3d2a4a',[x-11,y+h,x-5,y+h*.65-2,x,y+1,x+6,y+h*.72-2,x+10,y+h,x+4,y+h*.74,x,y+4,x-4,y+h*.65])
+ }
+ balloon(c,X,Y,S,-.07+1.05*u,hot,false,t);
+ // An offset nearer flight path produces one long eclipse.
+ let fx=1810-519*t,fy=264+34*sin(.63*t);
+ if(fx>-400&&fx<1680)balloon(c,fx,fy,1.64,.55-t*.19,.08,true,t);
+ rect(c,vignette,0,0,1280,720);c.drawImage(grain.canvas,0,0);return screenCanvas
+}
+
+const slider=$('#time'),btn=$('#play'),wipe=$('#compare');
+let time=0,split=false,running=false,position=.5,raf=0,last=0;
+let pair=[0,10].map(t=>{const c=surface();c.drawImage(draw(t),0,0);return c.canvas});
+function show(){
+ slider.value=split?position*10:time;slider.setAttribute("aria-label",split?"Split position":"Flight time in seconds");
+ $('output').value=split?'A  |  B':time.toFixed(2)+' / 10 s';
+ wipe.setAttribute('aria-pressed',String(split));btn.textContent=running?'Pause':time>=10?'Replay':'Play';
+ screenCanvas.style.cursor=split?'ew-resize':'default';screenCanvas.style.touchAction=split?'none':'auto';
+ if(!split){draw(time);return}
+ ctx.drawImage(pair[1],0,0);let x=Math.round(1280*position);
+ ctx.drawImage(pair[0],0,0,x,720,0,0,x,720);rect(ctx,'#ffecbd',x-2,0,4,720)
+}
+function stop(){running=false;cancelAnimationFrame(raf)}
+function seek(t){stop();split=false;time=t;show()}
+slider.oninput=()=>{if(!split)return seek(+slider.value);position=min(.99,max(.01,slider.value/10));show()};
+$('#start').onclick=()=>seek(0);$('#end').onclick=()=>seek(10);
+$('#reset').onclick=()=>{position=.5;seek(0)};
+wipe.onclick=()=>{stop();split=!split;show()};
+function drag(e){if(!split)return;let b=screenCanvas.getBoundingClientRect();position=max(.01,min(.99,(e.clientX-b.x)/b.width));show()}
+screenCanvas.onpointerdown=e=>{if(split){screenCanvas.setPointerCapture(e.pointerId);drag(e)}};
+screenCanvas.onpointermove=e=>{if(screenCanvas.hasPointerCapture(e.pointerId))drag(e)};
+function tick(now){time=min(10,time+max(0,now-last)/1000);last=now;if(time>=10)stop();show();if(running)raf=requestAnimationFrame(tick)}
+btn.onclick=()=>{if(running){stop();show();return}split=false;if(time>=10)time=0;running=true;last=performance.now();show();raf=requestAnimationFrame(tick)};
+$('#save').onclick=()=>{stop();show();let link=document.createElement('a');link.download='ember-'+(split?'split':time.toFixed(2))+'.png';link.href=screenCanvas.toDataURL();link.click()};
+show()
+</script></html>
